@@ -3,8 +3,7 @@ import random
 import requests
 from pydantic import BaseModel
 from typing import Dict, Any
-from langchain.tools import Tool
-from langchain_core.tools import tool
+
 # -------------------------------
 # Pydantic input schema
 # -------------------------------

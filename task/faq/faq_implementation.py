@@ -1,9 +1,8 @@
-
 import requests
 import random
 import json
 from typing import List, Dict
-from langchain.tools import StructuredTool, tool
+from langchain_core.tools import StructuredTool, tool
 
 # NOTE: Update the import path below if your file structure is different 
 # (e.g., from .faq_retriever_schemas import ...)

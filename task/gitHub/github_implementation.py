@@ -2,7 +2,7 @@
 import requests
 import json
 from typing import Dict, Any
-from langchain.tools import StructuredTool, tool
+from langchain_core.tools import StructuredTool, tool
 
 # NOTE: Update the import path if necessary
 from .git_schema import ProfileEnricherInput, ProfileOutput 

@@ -1,20 +1,22 @@
 import os
-import datetime
 from dotenv import load_dotenv
 from langchain_openai import AzureChatOpenAI
-from langchain_core.messages import SystemMessage, HumanMessage
-from langchain.agents import AgentExecutor, create_tool_calling_agent
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.runnables.history import RunnableWithMessageHistory
-from langchain_core.chat_history import InMemoryChatMessageHistory 
+from langchain_core.chat_history import InMemoryChatMessageHistory
 
-# Import your custom tools
+from langchain.agents import create_agent   # ✅ Correct unified agent API
+
+# Import your tools
 from task.ticket_parser.ticket_parser_implementation import ticket_parser_tool_object, ticket_parser_decorator
 from task.faq.faq_implementation import faq_retriever_tool_object, faq_retriever_decorator
 from task.gitHub.github_implementation import profile_enricher_object, profile_enricher_decorator
 from task.summazire.summazire_implementations import create_conversation_summarizer_tool , conversation_summarizer_tool
 from task.ticket_action.ticket_action_implemenation import ticket_action_tool_object ,ticket_action_tool_decorator
 
+
+
+# ------------------------ ENVIRONMENT VARIABLES ------------------------
 load_dotenv()
 
 AZURE_API_KEY = os.getenv("AZURE_OPENAI_KEY")
@@ -24,9 +26,10 @@ API_VERSION = "2025-03-01-preview"
 SESSION_ID = "cli_chat_session_1"
 
 if not all([AZURE_API_KEY, AZURE_ENDPOINT, DEPLOYMENT_NAME]):
-    print("❌ ERROR: Missing required environment variables (AZURE_OPENAI_KEY, ENDPOINT_URL, or DEPLOYMENT_NAME).")
+    print("❌ ERROR: Missing required environment variables.")
     exit()
 
+# ------------------------ MODEL INITIALIZATION ------------------------
 try:
     llm = AzureChatOpenAI(
         azure_endpoint=AZURE_ENDPOINT,
@@ -38,11 +41,11 @@ try:
     print("✅ AzureChatOpenAI initialized successfully.")
 except Exception as e:
     print(f"❌ Error initializing AzureChatOpenAI: {e}")
-    print("Hint: Please check endpoint, deployment name, and API_VERSION in Azure portal.")
     exit()
 
 
-system_instruction = (
+# ------------------------ SYSTEM INSTRUCTION ------------------------
+system_instruction = """
     "You are a dedicated Customer Support AI Agent. Your primary goal is to triage user requests "
     "and provide helpful, accurate information using your available tools.\n\n"
 
@@ -72,10 +75,12 @@ system_instruction = (
     "⚠️ Always pick the correct tool based on the user's intent. "
     "Never skip tool invocation if the criteria match. "
     "After tool execution, provide a concise, user-friendly response."
-)
 
 
 
+"""
+
+# ------------------------ TOOL LIST ------------------------
 history_store = {}
 conversation_history_summarizer_tool_object = create_conversation_summarizer_tool(llm, history_store, SESSION_ID)
 
@@ -87,29 +92,32 @@ tools = [
     ticket_action_tool_object,ticket_action_tool_decorator
 ]
 
+# ------------------------ CREATE AGENT ------------------------
+agent = create_agent(
+    model=llm,
+    tools=tools,
+    system_prompt=system_instruction,   # ✅ Here is your system prompt applied
+)
 
-agent_prompt = ChatPromptTemplate.from_messages([
-    ("system", system_instruction),
-    MessagesPlaceholder(variable_name="chat_history"),
-    ("human", "{input}"),
-    MessagesPlaceholder(variable_name="agent_scratchpad"),
-])
-
-agent = create_tool_calling_agent(llm, tools, agent_prompt)
-agent_executor = AgentExecutor(agent=agent, tools=tools, verbose=True)
+# ------------------------ SETUP CHAT HISTORY ------------------------
+def get_history(session_id):
+    if session_id not in history_store:
+        history_store[session_id] = InMemoryChatMessageHistory()
+    return history_store[session_id]
 
 agent_with_history = RunnableWithMessageHistory(
-    agent_executor,
-    lambda session_id: history_store.setdefault(session_id, InMemoryChatMessageHistory()),
-    input_messages_key="input",
+    agent,
+    get_history,
+    input_messages_key="messages",
     history_messages_key="chat_history",
 )
 
-print("✅ Agent and Tool setup complete.")
-print("\n--- CLI Chat Application Started ---")
-print("Type 'quit' or 'exit' to end the session.")
-print("------------------------------------\n")
+print("✅ Agent Ready")
+print("\n--- CLI Chat Started ---")
+print("Type 'quit' to exit\n")
 
+
+# ------------------------ CLI LOOP ------------------------
 while True:
     user_input = input("You: ")
 
@@ -121,13 +129,17 @@ while True:
         continue
 
     try:
-        response = agent_with_history.invoke(
-            {"input": user_input},
+        result = agent_with_history.invoke(
+            {
+                "messages": [
+                    {"role": "user", "content": user_input}
+                ]
+            },
             config={"configurable": {"session_id": SESSION_ID}},
         )
-        bot_response = response["output"]
-        print(f"AI: {bot_response}")
+
+        ai_reply = result["messages"][-1].content
+        print("AI:", ai_reply)
 
     except Exception as e:
-        print(f"\n❌ An error occurred during the Agent or API call: {e}")
-        print("Please try your question again.")
+        print(f"\n❌ Error: {e}")

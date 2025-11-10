@@ -1,8 +1,7 @@
 import json
 import requests
 from typing import Dict, Any
-from langchain.tools import Tool
-from langchain_core.tools import tool
+from langchain_core.tools import StructuredTool ,Tool, tool
 from .ticket_action_schema import TicketActionInput, TicketActionResult
 
 

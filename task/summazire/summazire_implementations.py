@@ -1,5 +1,5 @@
 import re
-from langchain.agents import Tool, tool
+from langchain_core.tools import StructuredTool ,Tool, tool
 from langchain_core.messages import HumanMessage
 from .summazire_schema import ConversationSummaryInput, SummaryOutput, Message
 

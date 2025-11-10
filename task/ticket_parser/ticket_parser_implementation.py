@@ -2,7 +2,7 @@
 import random
 import json
 from typing import Optional
-from langchain.tools import StructuredTool , tool
+from langchain_core.tools import StructuredTool, tool
 from .ticket_parser_scehma import TicketParserInput, TicketParserOutput
 from .ticket_parser_rules import TICKET_DEFAULTS, PRIORITY_RULES, TAGGING_RULES
 
